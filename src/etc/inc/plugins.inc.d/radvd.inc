@@ -223,6 +223,9 @@ function radvd_configure_do($verbose = false, $ignorelist = [])
             }
         }
 
+        $on_link_stanzas = array();
+        $autonomous_stanzas = array();
+
         foreach (config_read_array('virtualip', 'vip', false) as $vip) {
             if ($vip['interface'] != $dhcpv6if || !is_ipaddrv6($vip['subnet'])) {
                 continue;
@@ -242,7 +245,14 @@ function radvd_configure_do($verbose = false, $ignorelist = [])
 
             /* force subnet to 64 as per radvd complaint "prefix length should be 64 for xzy" */
             $subnetv6 = gen_subnetv6($vip['subnet'], 64);
-            $stanzas[] = "{$subnetv6}/64";
+            $stanza = "{$subnetv6}/64";
+            $stanzas[] = $stanza;
+            if (isset($vip['advonlink']) && $vip['advonlink'] != 'default') {
+                $on_link_stanzas[$stanza] = $vip['advonlink'];
+            }
+            if (isset($vip['advautonomous']) && $vip['advautonomous'] != 'default') {
+                $autonomous_stanzas[$stanza] = $vip['advautonomous'];
+            }
         }
 
         if ($src_addr) {
@@ -272,24 +282,38 @@ function radvd_configure_do($verbose = false, $ignorelist = [])
                 $radvdconf .= "    prefix {$stanza} {\n";
             }
             $radvdconf .= "        DeprecatePrefix " . (!$entry->DeprecatePrefix->isEmpty() ? $entry->DeprecatePrefix->getValue() : ($carp_mode ? 'off' : 'on')) . ";\n";
+
+            $on_link = null;
+            $autonomous = null;
             switch ($entry->mode->getValue()) {
                 case 'assist':
                 case 'stateless':
                 case 'unmanaged':
-                    $radvdconf .= "        AdvOnLink on;\n";
-                    $radvdconf .= "        AdvAutonomous on;\n";
+                    $adv_on_link = 'on';
+                    $adv_autonomous = 'off';
                     break;
                 case 'managed':
-                    $radvdconf .= "        AdvOnLink on;\n";
-                    $radvdconf .= "        AdvAutonomous off;\n";
+                    $adv_on_link = 'on';
+                    $adv_autonomous = 'off';
                     break;
                 case 'router':
-                    $radvdconf .= "        AdvOnLink off;\n";
-                    $radvdconf .= "        AdvAutonomous off;\n";
+                    $adv_on_link = 'on';
+                    $adv_autonomous = 'off';
                     break;
                 default:
                     break;
             }
+
+            if (isset($on_link_stanzas[$stanza])) {
+                $adv_on_link = $on_link_stanzas[$stanza];
+            }
+            if (isset($autonomous_stanzas[$stanza])) {
+                $adv_autonomous = $autonomous_stanzas[$stanza];
+            }
+
+            $radvdconf .= "        AdvOnLink $adv_on_link;\n";
+            $radvdconf .= "        AdvAutonomous $adv_autonomous;\n";
+
             if (!$entry->AdvValidLifetime->isEmpty()) {
                 $radvdconf .= "        AdvValidLifetime {$entry->AdvValidLifetime->getValue()};\n";
             }

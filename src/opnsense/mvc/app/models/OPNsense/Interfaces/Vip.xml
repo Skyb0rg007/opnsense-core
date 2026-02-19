@@ -64,6 +64,24 @@
                 <Required>Y</Required>
                 <Default>0</Default>
             </nosync>
+            <advonlink type="OptionField">
+                <Required>Y</Required>
+                <Default>default</Default>
+                <OptionValues>
+                    <default>Default</default>
+                    <on>On</on>
+                    <off>Off</off>
+                </OptionValues>
+            </advonlink>
+            <advautonomous type="OptionField">
+                <Required>Y</Required>
+                <Default>default</Default>
+                <OptionValues>
+                    <default>Default</default>
+                    <on>On</on>
+                    <off>Off</off>
+                </OptionValues>
+            </advautonomous>
             <address type="TextField" volatile="true"/>
             <vhid_txt type="TextField" volatile="true"/>
             <descr type="DescriptionField"/>
